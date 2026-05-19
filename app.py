@@ -1,3 +1,11 @@
+import os
+import subprocess
+
+# Auto-train if models don't exist
+if not os.path.exists("models/placement_model.pkl"):
+    subprocess.run(["python", "train_model.py"], check=True)
+
+
 import streamlit as st
 import pandas as pd
 import numpy as np
