@@ -1,62 +1,78 @@
 import pandas as pd
+import numpy as np
 import os
 import joblib
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.metrics import accuracy_score, classification_report
+from sklearn.preprocessing import LabelEncoder
 
-# Load dataset
+# ─────────────────────────────────────────
+# Load & clean dataset
+# ─────────────────────────────────────────
 df = pd.read_csv("student_placement_prediction_dataset_2026.csv")
-
-# Clean
 df = df.dropna()
 
-# ✅ ADD NEW FEATURES (if not present)
-if "backlogs" not in df.columns:
-    df["backlogs"] = 0
+# Encode categorical columns
+label_encoders = {}
+categorical_cols = ['gender', 'stream']
 
-if "skills_score" not in df.columns:
-    df["skills_score"] = (df["projects"] * 2 + df["internships"] * 3)
+for col in categorical_cols:
+    if col in df.columns:
+        le = LabelEncoder()
+        df[col] = le.fit_transform(df[col])
+        label_encoders[col] = le
 
-# Encode
-df = pd.get_dummies(df, drop_first=True)
+# Separate salary before get_dummies (already numeric now)
+salary_col = 'salary_package_lpa'
+target_col = 'placement_status'
 
-# Target
-target_col = [col for col in df.columns if "placement_status" in col][0]
-
-X = df.drop([target_col, 'salary_package_lpa'], axis=1)
+X = df.drop([target_col, salary_col], axis=1)
 y = df[target_col]
 
-# Split
-from sklearn.model_selection import train_test_split
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+feature_names = X.columns.tolist()
+print("Features:", feature_names)
 
-# ✅ Better model
-from sklearn.ensemble import RandomForestClassifier
-model = RandomForestClassifier(
-    n_estimators=200,
-    max_depth=10,
-    class_weight='balanced'
-)
+# ─────────────────────────────────────────
+# Placement Classification Model
+# ─────────────────────────────────────────
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
 
+model = RandomForestClassifier(n_estimators=200, max_depth=10, random_state=42)
 model.fit(X_train, y_train)
 
-# Accuracy
-from sklearn.metrics import accuracy_score
-print("Accuracy:", accuracy_score(y_test, model.predict(X_test)))
+y_pred = model.predict(X_test)
+acc = accuracy_score(y_test, y_pred)
+print(f"\n✅ Placement Model Accuracy: {acc:.2%}")
+print(classification_report(y_test, y_pred))
 
-# ================= SALARY =================
-df_salary = df[df[target_col] == 1]
+# ─────────────────────────────────────────
+# Salary Regression Model (placed students only)
+# ─────────────────────────────────────────
+df_salary = df[df[target_col] == 1].copy()
+X_sal = df_salary[feature_names]
+y_sal = df_salary[salary_col]
 
-X_sal = df_salary[X.columns]
-y_sal = df_salary['salary_package_lpa']
+X_train_sal, X_test_sal, y_train_sal, y_test_sal = train_test_split(
+    X_sal, y_sal, test_size=0.2, random_state=42
+)
 
-from sklearn.ensemble import RandomForestRegressor
-model_salary = RandomForestRegressor(n_estimators=200)
-model_salary.fit(X_sal, y_sal)
+model_salary = RandomForestRegressor(n_estimators=200, max_depth=10, random_state=42)
+model_salary.fit(X_train_sal, y_train_sal)
+score = model_salary.score(X_test_sal, y_test_sal)
+print(f"✅ Salary Model R² Score: {score:.4f}")
 
-# Save
+# ─────────────────────────────────────────
+# Save everything
+# ─────────────────────────────────────────
 os.makedirs("models", exist_ok=True)
-
 joblib.dump(model, "models/placement_model.pkl")
 joblib.dump(model_salary, "models/salary_model.pkl")
-joblib.dump(X.columns.tolist(), "models/features.pkl")
+joblib.dump(feature_names, "models/features.pkl")
+joblib.dump(label_encoders, "models/label_encoders.pkl")
 
-print("✅ Models saved!")
+# Save feature importances for display in app
+importances = pd.Series(model.feature_importances_, index=feature_names).sort_values(ascending=False)
+importances.to_csv("models/feature_importances.csv")
+
+print("\n✅ All models saved to /models/")
