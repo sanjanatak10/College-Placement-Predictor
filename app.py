@@ -1,7 +1,7 @@
 import os
 
 # Auto-train if models don't exist
-if not os.path.exists("models/placement_model.pkl"):
+if not os.path.exists("placement_model.pkl"):
     import pandas as pd
     import numpy as np
     import joblib
@@ -38,10 +38,10 @@ if not os.path.exists("models/placement_model.pkl"):
     model_salary.fit(X_train_sal, y_train_sal)
 
     os.makedirs("models", exist_ok=True)
-    joblib.dump(model, "models/placement_model.pkl")
-    joblib.dump(model_salary, "models/salary_model.pkl")
-    joblib.dump(feature_names, "models/features.pkl")
-    joblib.dump(label_encoders, "models/label_encoders.pkl")
+    joblib.dump(model, "placement_model.pkl")
+    joblib.dump(model_salary, "salary_model.pkl")
+    joblib.dump(feature_names, "features.pkl")
+    joblib.dump(label_encoders, "label_encoders.pkl")
 
 
 import streamlit as st
@@ -201,10 +201,10 @@ st.markdown("""
 # ─────────────────────────────────────────
 @st.cache_resource
 def load_models():
-    model          = joblib.load("models/placement_model.pkl")
-    model_salary   = joblib.load("models/salary_model.pkl")
-    features       = joblib.load("models/features.pkl")
-    label_encoders = joblib.load("models/label_encoders.pkl")
+    model          = joblib.load("placement_model.pkl")
+    model_salary   = joblib.load("salary_model.pkl")
+    features       = joblib.load("features.pkl")
+    label_encoders = joblib.load("label_encoders.pkl")
     return model, model_salary, features, label_encoders
 
 try:
