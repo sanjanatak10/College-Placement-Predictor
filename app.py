@@ -1,9 +1,47 @@
 import os
-import subprocess
 
 # Auto-train if models don't exist
 if not os.path.exists("models/placement_model.pkl"):
-    subprocess.run(["python", "train_model.py"], check=True)
+    import pandas as pd
+    import numpy as np
+    import joblib
+    from sklearn.model_selection import train_test_split
+    from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+    from sklearn.preprocessing import LabelEncoder
+
+    df = pd.read_csv("student_placement_prediction_dataset_2026.csv")
+    df = df.dropna()
+
+    label_encoders = {}
+    for col in ['gender', 'stream']:
+        if col in df.columns:
+            le = LabelEncoder()
+            df[col] = le.fit_transform(df[col])
+            label_encoders[col] = le
+
+    salary_col = 'salary_package_lpa'
+    target_col = 'placement_status'
+
+    X = df.drop([target_col, salary_col], axis=1)
+    y = df[target_col]
+    feature_names = X.columns.tolist()
+
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+    model = RandomForestClassifier(n_estimators=200, max_depth=10, random_state=42)
+    model.fit(X_train, y_train)
+
+    df_salary = df[df[target_col] == 1].copy()
+    X_sal = df_salary[feature_names]
+    y_sal = df_salary[salary_col]
+    X_train_sal, X_test_sal, y_train_sal, y_test_sal = train_test_split(X_sal, y_sal, test_size=0.2, random_state=42)
+    model_salary = RandomForestRegressor(n_estimators=200, max_depth=10, random_state=42)
+    model_salary.fit(X_train_sal, y_train_sal)
+
+    os.makedirs("models", exist_ok=True)
+    joblib.dump(model, "models/placement_model.pkl")
+    joblib.dump(model_salary, "models/salary_model.pkl")
+    joblib.dump(feature_names, "models/features.pkl")
+    joblib.dump(label_encoders, "models/label_encoders.pkl")
 
 
 import streamlit as st
